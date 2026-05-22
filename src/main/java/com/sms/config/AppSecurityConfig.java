@@ -1,0 +1,74 @@
+package com.sms.config;
+
+import com.sms.security.CustomAccessDeniedHandler;
+import com.sms.service.CustomerUserDetailsService;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+@Configuration
+@EnableMethodSecurity
+@EnableWebSecurity
+public class AppSecurityConfig {
+
+    private static final String[] PUBLIC_ENDPOINTS = {
+            "/swagger-ui/**",
+            "/v3/api-docs/**",
+            "/swagger-resources/**",
+            "/swagger-ui.html",
+            "/webjars/**",
+
+            "/api/v1/auth/**"
+    };
+
+    private final CustomerUserDetailsService  customerUserDetailsService;
+    private final JwtFilter filter;
+    private final CustomAccessDeniedHandler customAccessDeniedHandler;
+    public AppSecurityConfig(CustomerUserDetailsService customerUserDetailsService, JwtFilter filter, CustomAccessDeniedHandler customAccessDeniedHandler) {
+        this.customerUserDetailsService = customerUserDetailsService;
+        this.filter = filter;
+        this.customAccessDeniedHandler = customAccessDeniedHandler;
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
+        http
+                .csrf(csrf->csrf.disable())
+                .authorizeHttpRequests(req->{
+                    req.requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+                           // .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                            //.requestMatchers("/api/v1/student/create").hasRole("ADMIN")
+                            .anyRequest().authenticated();
+                })
+                .exceptionHandling(ex->ex.accessDeniedHandler(customAccessDeniedHandler))
+                .authenticationProvider(authenticationProvider())
+                .addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
+    }
+    @Bean
+    public AuthenticationManager  authenticationManager(AuthenticationConfiguration configuration) {
+        return configuration.getAuthenticationManager();
+    }
+    @Bean
+    public AuthenticationProvider authenticationProvider() {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(customerUserDetailsService);
+        provider.setPasswordEncoder(passwordEncoder());
+        return provider;
+    }
+
+}

@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: student-management-system
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/smsdb
+    username: root
+    password: test
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+server:
+  port: 8082
+
+jwt:
+  secret-key: mySuperSecretKeyForJwtTokenGeneration123456
+  expiration: 86400000
